@@ -35,11 +35,14 @@ locals {
     }
   ) : null
 
-  terraform_architecture_file_exists_flag_match = local.is_terraform_iac_type ? try(regex("(?s)^(.*?[^\\w]exists[\"']?\\s*:\\s*)false\\b(.*)$", local.terraform_architecture_file_content_original), null) : null
-  terraform_architecture_file_content_candidates = local.is_terraform_iac_type ? compact([
-    local.terraform_architecture_file_content_original,
-    local.terraform_architecture_file_exists_flag_match == null ? "" : "${local.terraform_architecture_file_exists_flag_match[0]}true${local.terraform_architecture_file_exists_flag_match[1]}"
-  ]) : []
+  terraform_architecture_file_exists_flag_patterns = [
+    "(?ms)\\A(.*?^[ \\t]*(?:-[ \\t]+)?[\"']?exists[\"']?[ \\t]*:[ \\t]*)false\\b(.*)\\z",
+    "(?s)\\A(.*?[^\\w]exists[\"']?\\s*:\\s*)false\\b(.*)\\z"
+  ]
+  terraform_architecture_file_content_candidates = local.is_terraform_iac_type ? concat(
+    [local.terraform_architecture_file_content_original],
+    [for pattern in local.terraform_architecture_file_exists_flag_patterns : join("true", regex(pattern, local.terraform_architecture_file_content_original)) if can(regex(pattern, local.terraform_architecture_file_content_original))]
+  ) : []
   terraform_architecture_file_content_preserved = [
     for content in local.terraform_architecture_file_content_candidates : content
     if try(jsonencode(local.terraform_architecture_file_is_yaml ? yamldecode(content) : jsondecode(content)), null) == jsonencode(local.terraform_architecture_file_content_final)
