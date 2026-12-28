@@ -1,0 +1,6 @@
+name: missing_root
+management_groups:
+  - id: intermediate-root
+    display_name: Intermediate Root
+    exists: false
+    parent_id: null
