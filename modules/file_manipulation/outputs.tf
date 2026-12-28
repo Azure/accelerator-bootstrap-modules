@@ -17,3 +17,8 @@ output "intermediate_root_management_group_display_name" {
   description = "The display name of the intermediate root management group from the Terraform architecture"
   value       = local.intermediate_root_management_group.display_name
 }
+
+output "intermediate_root_management_group_exists" {
+  description = "Whether the intermediate root management group already exists"
+  value       = local.intermediate_root_management_group_exists
+}
