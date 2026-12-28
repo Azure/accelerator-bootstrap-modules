@@ -6,7 +6,7 @@ locals {
   terraform_architecture_file_is_yaml          = local.terraform_architecture_file_extension == "yaml" || local.terraform_architecture_file_extension == "yml"
   terraform_architecture                       = local.is_terraform_iac_type ? (local.terraform_architecture_file_is_yaml ? yamldecode(file(local.terraform_architecture_file_path)) : jsondecode(file(local.terraform_architecture_file_path))) : null
   terraform_intermediate_root_management_group = local.is_terraform_iac_type ? ([for management_group in local.terraform_architecture.management_groups : management_group if management_group.parent_id == null])[0] : null
-  intermediate_root_management_group_exists = local.is_terraform_iac_type ? try(local.terraform_intermediate_root_management_group.exists == true, false) : false
+  intermediate_root_management_group_exists    = local.is_terraform_iac_type ? try(local.terraform_intermediate_root_management_group.exists == true, false) : false
   intermediate_root_management_group = local.is_terraform_iac_type ? {
     id           = local.terraform_intermediate_root_management_group.id
     display_name = local.terraform_intermediate_root_management_group.display_name
