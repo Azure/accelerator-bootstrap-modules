@@ -1,3 +1,4 @@
+---
 name: missing_root
 management_groups:
   - id: intermediate-root

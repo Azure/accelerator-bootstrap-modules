@@ -1,3 +1,4 @@
+---
 name: existing_root
 management_groups:
   - id: tenant-root-id
