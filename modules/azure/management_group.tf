@@ -1,4 +1,12 @@
-resource "azapi_resource" "intermediate_root_management_group" {
+removed {
+  from = azapi_resource.intermediate_root_management_group
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+resource "azapi_resource" "intermediate_root_management_group_managed" {
   count     = var.intermediate_root_management_group_creation_enabled ? 1 : 0
   name      = var.intermediate_root_management_group_id
   parent_id = "/"

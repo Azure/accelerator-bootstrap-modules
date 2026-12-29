@@ -282,6 +282,12 @@ variable "move_subscriptions_to_target_management_group" {
   default     = true
 }
 
+variable "existing_management_group_id" {
+  description = "The ID of the existing management group to use when intermediate root creation is disabled. Defaults to the root parent management group ID."
+  type        = string
+  default     = null
+}
+
 variable "intermediate_root_management_group_creation_enabled" {
   description = <<-EOT
     **(Optional, default: `true`)** Controls whether to create an intermediate root management group under the root parent.

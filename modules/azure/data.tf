@@ -4,7 +4,8 @@ data "azurerm_subscription" "alz" {
 }
 
 data "azurerm_management_group" "alz" {
-  name = var.intermediate_root_management_group_id
+  count = var.intermediate_root_management_group_creation_enabled ? 0 : 1
+  name  = coalesce(var.existing_management_group_id, var.root_parent_management_group_id)
 }
 
 data "http" "ip" {

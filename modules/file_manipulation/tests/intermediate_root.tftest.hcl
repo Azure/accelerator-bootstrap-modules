@@ -69,3 +69,47 @@ run "missing_intermediate_root_preserves_creation" {
     error_message = "The missing intermediate-root ID must remain the downstream scope."
   }
 }
+
+run "omitted_exists_preserves_creation" {
+  command = plan
+
+  variables {
+    module_folder_path               = "tests/fixtures/missing"
+    terraform_architecture_file_path = "architecture-omitted.yaml"
+  }
+
+  assert {
+    condition     = output.intermediate_root_management_group_exists == false
+    error_message = "An omitted exists flag must preserve creation behavior."
+  }
+}
+
+run "configured_parent_is_not_created_when_exists_is_omitted" {
+  command = plan
+
+  variables {
+    module_folder_path               = "tests/fixtures/missing"
+    terraform_architecture_file_path = "architecture-omitted.yaml"
+    root_parent_management_group_id  = "INTERMEDIATE-ROOT"
+  }
+
+  assert {
+    condition     = output.intermediate_root_management_group_exists
+    error_message = "An architecture root matching the configured parent must be treated as existing."
+  }
+}
+
+run "tenant_root_is_not_created_when_exists_is_false" {
+  command = plan
+
+  variables {
+    module_folder_path               = "tests/fixtures/missing"
+    terraform_architecture_file_path = "architecture.yaml"
+    tenant_root_management_group_id  = "INTERMEDIATE-ROOT"
+  }
+
+  assert {
+    condition     = output.intermediate_root_management_group_exists
+    error_message = "An architecture root matching the tenant root must be treated as existing."
+  }
+}

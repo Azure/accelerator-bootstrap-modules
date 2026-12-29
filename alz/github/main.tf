@@ -69,6 +69,7 @@ module "azure" {
   storage_account_container_soft_delete_retention_days      = var.storage_account_container_soft_delete_retention_days
   tenant_role_assignment_enabled                            = var.iac_type == "bicep" && var.bicep_tenant_role_assignment_enabled
   tenant_role_assignment_role_definition_name               = var.bicep_tenant_role_assignment_role_definition_name
+  existing_management_group_id                              = var.iac_type == "terraform" ? module.file_manipulation.intermediate_root_management_group_id : null
   intermediate_root_management_group_creation_enabled       = var.iac_type != "bicep-classic" && !module.file_manipulation.intermediate_root_management_group_exists
   intermediate_root_management_group_id                     = module.file_manipulation.intermediate_root_management_group_id
   intermediate_root_management_group_display_name           = module.file_manipulation.intermediate_root_management_group_display_name
@@ -106,6 +107,8 @@ module "github" {
 
 module "file_manipulation" {
   source                                 = "../../modules/file_manipulation"
+  root_parent_management_group_id        = local.root_parent_management_group_id
+  tenant_root_management_group_id        = data.azurerm_client_config.current.tenant_id
   vcs_type                               = "github"
   files                                  = module.files.files
   use_self_hosted_agents_runners         = var.use_self_hosted_runners
