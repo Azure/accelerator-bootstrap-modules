@@ -33,6 +33,10 @@ The tests use a set of environemnts to managed by the ALZ team. These are:
 - GiHub
   - Organisation: microsoft-azure-landingzones-cd-tests
 
+## Azure DevOps plan summary test
+
+Run from repo root with the `powershell-yaml` module installed: `pwsh ./.github/tests/scripts/validate-terraform-pr-comment.ps1`
+
 ## Validation Script
 
 Use the script below to validate deterministic deployment stack naming behavior for Bug #4062:

@@ -13,6 +13,12 @@ parameters:
     displayName: Terraform CLI Version
     type: string
     default: 'latest'
+  # PR runs use this default. Re-running the bootstrap resets an edited value.
+  # Needs Contribute to pull requests for the build service, which other PR pipeline code can then use too.
+  - name: post_plan_summary
+    displayName: Post Plan Summary on Pull Requests
+    type: boolean
+    default: false
 
 lockBehavior: sequential
 
@@ -21,3 +27,4 @@ extends:
   parameters:
     root_module_folder_relative_path: ${root_module_folder_relative_path}
     terraform_cli_version: $${{ coalesce(parameters.terraform_cli_version, 'latest') }}
+    post_plan_summary: $${{ parameters.post_plan_summary }}
