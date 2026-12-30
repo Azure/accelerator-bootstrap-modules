@@ -14,8 +14,9 @@ parameters:
     type: string
     default: 'latest'
   # Off by default. To enable, set default to true here; re-running the bootstrap resets it.
-  # SECURITY WARNING: this needs the build service to have Contribute to pull requests, which the bootstrap does not grant.
-  # With that permission, any pull request pipeline code can also approve pull requests as the build service.
+  # SECURITY WARNING: grant the build service Contribute to pull requests on this repository only. The bootstrap does not grant it.
+  # Without it, opted-in pull request builds fail. With it, any pipeline running as the build service, including pull request
+  # code, can approve pull requests, which may count toward the required reviewer.
   - name: post_plan_summary
     displayName: Post Plan Summary on Pull Requests
     type: boolean

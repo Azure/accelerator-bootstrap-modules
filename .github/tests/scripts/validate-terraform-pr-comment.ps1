@@ -213,6 +213,23 @@ $result = Invoke-PublisherCase -Threads @($humanThread, $ownedThread)
 $writes = @($result.Requests | Where-Object { $_.Method -in @('Post', 'Patch') })
 Assert-Condition ($writes.Count -eq 1 -and $writes[0].Method -eq 'Patch') 'A rerun must update an existing summary instead of creating another.'
 Assert-Condition ($writes[0].Uri -like '*/threads/12/comments/1?api-version=7.1') 'A rerun must update only its own marked comment.'
+$updated = ($writes[0].Body | ConvertFrom-Json).content
+Assert-Condition ($updated -like '*Add: 4, Change: 1, Delete: 3*Commit abcdef01,*buildId=42)*') 'A rerun must write the new counts, commit and run link.'
+
+$otherPipeline = @{
+    id = 14
+    comments = @(@{
+        id = 1
+        author = @{ id = '33333333-3333-3333-3333-333333333333' }
+        content = $ownedThread.comments[0].content.Replace('alz-terraform-plan:9', 'alz-terraform-plan:99')
+    })
+}
+$result = Invoke-PublisherCase -Threads @($otherPipeline)
+Assert-Condition (@($result.Requests | Where-Object Method -eq 'Patch').Count -eq 0) 'Another pipeline''s summary must not be edited.'
+
+$result = Invoke-PublisherCase -Overrides @{ ALZ_JOB_STATUS = 'SucceededWithIssues'; ALZ_PLAN_ADD = '$(alzPlanAdd)' }
+$write = @($result.Requests | Where-Object Method -eq 'Post')
+Assert-Condition ($write.Count -eq 1 -and ($write[0].Body | ConvertFrom-Json).comments[0].content -like '*Terraform plan: Succeeded*counts are unavailable*') 'A failed count step must still report the successful plan.'
 
 $result = Invoke-PublisherCase -Threads @($humanThread)
 Assert-Condition (@($result.Requests | Where-Object Method -eq 'Post').Count -eq 1) 'A copied marker must not permit editing a human comment.'
