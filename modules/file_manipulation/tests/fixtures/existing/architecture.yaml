@@ -1,0 +1,7 @@
+---
+name: existing_root
+management_groups:
+  - id: tenant-root-id
+    display_name: Tenant Root Group
+    exists: true
+    parent_id: null

@@ -7,6 +7,11 @@ locals {
   terraform_architecture_file_content_original = local.is_terraform_iac_type ? file(local.terraform_architecture_file_path) : null
   terraform_architecture                       = local.is_terraform_iac_type ? (local.terraform_architecture_file_is_yaml ? yamldecode(local.terraform_architecture_file_content_original) : jsondecode(local.terraform_architecture_file_content_original)) : null
   terraform_intermediate_root_management_group = local.is_terraform_iac_type ? ([for management_group in local.terraform_architecture.management_groups : management_group if management_group.parent_id == null])[0] : null
+  intermediate_root_management_group_exists = local.is_terraform_iac_type ? (
+    try(local.terraform_intermediate_root_management_group.exists == true, false) ||
+    try(lower(local.terraform_intermediate_root_management_group.id) == lower(var.root_parent_management_group_id), false) ||
+    try(lower(local.terraform_intermediate_root_management_group.id) == lower(var.tenant_root_management_group_id), false)
+  ) : false
   intermediate_root_management_group = local.is_terraform_iac_type ? {
     id           = local.terraform_intermediate_root_management_group.id
     display_name = local.terraform_intermediate_root_management_group.display_name

@@ -1,3 +1,15 @@
+variable "root_parent_management_group_id" {
+  description = "The configured root parent management group ID, used to identify an existing architecture root."
+  type        = string
+  default     = null
+}
+
+variable "tenant_root_management_group_id" {
+  description = "The tenant root management group ID, used to identify an existing architecture root."
+  type        = string
+  default     = null
+}
+
 variable "vcs_type" {
   description = <<-EOT
     **(Required)** Version Control System type that determines which platform-specific file manipulations to apply.
