@@ -355,10 +355,10 @@ variable "agent_container_image_repository" {
 
 variable "agent_container_image_tag" {
   description = <<-EOT
-    **(Optional, default: `"39b9059"`)** The container image tag/commit hash for Azure DevOps agents.
+    **(Optional, default: `"2c058bb"`)** The container image tag/commit hash for Azure DevOps agents.
   EOT
   type        = string
-  default     = "57a937f"
+  default     = "2c058bb"
 }
 
 variable "agent_container_image_folder" {

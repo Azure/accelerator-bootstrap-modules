@@ -460,10 +460,10 @@ variable "runner_container_image_repository" {
 
 variable "runner_container_image_tag" {
   description = <<-EOT
-    **(Optional, default: `"39b9059"`)** The container image tag/commit hash for GitHub runners.
+    **(Optional, default: `"2c058bb"`)** The container image tag/commit hash for GitHub runners.
   EOT
   type        = string
-  default     = "57a937f"
+  default     = "2c058bb"
 }
 
 variable "runner_container_image_folder" {
