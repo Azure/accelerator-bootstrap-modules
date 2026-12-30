@@ -13,8 +13,9 @@ parameters:
     displayName: Terraform CLI Version
     type: string
     default: 'latest'
-  # PR runs use this default. Re-running the bootstrap resets an edited value.
-  # Needs Contribute to pull requests for the build service, which other PR pipeline code can then use too.
+  # Off by default. To enable, set default to true here; re-running the bootstrap resets it.
+  # SECURITY WARNING: this needs the build service to have Contribute to pull requests, which the bootstrap does not grant.
+  # With that permission, any pull request pipeline code can also approve pull requests as the build service.
   - name: post_plan_summary
     displayName: Post Plan Summary on Pull Requests
     type: boolean
