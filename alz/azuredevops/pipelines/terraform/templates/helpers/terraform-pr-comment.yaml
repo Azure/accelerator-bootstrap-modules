@@ -1,0 +1,135 @@
+---
+parameters:
+  - name: root_module_folder_relative_path
+    default: '.'
+
+steps:
+  # Plan JSON holds secrets in clear text, so only the three counts may leave this step.
+  - pwsh: |
+      try {
+        # alzPlanDir is set when the plan file lives outside the sources directory.
+        $planFile = 'tfplan'
+        if ($env:ALZ_PLAN_DIR -and -not $env:ALZ_PLAN_DIR.StartsWith('$(')) { $planFile = Join-Path $env:ALZ_PLAN_DIR 'tfplan' }
+        $json = terraform "-chdir=$env:ALZ_ROOT_MODULE" show -json $planFile 2>$null
+        if ($LASTEXITCODE -ne 0) { throw 'show failed' }
+        $plan = $json | ConvertFrom-Json -AsHashtable
+        if (-not $plan.format_version) { throw 'invalid plan' }
+        $add = 0
+        $change = 0
+        $delete = 0
+        foreach ($resource in $plan.resource_changes) {
+          if ($resource.mode -ne 'managed') { continue }
+          if ($resource.change.actions -contains 'create') { $add++ }
+          if ($resource.change.actions -contains 'update') { $change++ }
+          if ($resource.change.actions -contains 'delete') { $delete++ }
+        }
+        Write-Host "##vso[task.setvariable variable=alzPlanAdd]$add"
+        Write-Host "##vso[task.setvariable variable=alzPlanChange]$change"
+        Write-Host "##vso[task.setvariable variable=alzPlanDelete]$delete"
+      } catch {
+        Write-Host '##vso[task.logissue type=warning]Unable to count the planned changes.'
+      }
+      $global:LASTEXITCODE = 0
+    displayName: Count Planned Changes
+    condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'))
+    continueOnError: true
+    env:
+      ALZ_ROOT_MODULE: $${{ parameters.root_module_folder_relative_path }}
+      ALZ_PLAN_DIR: $(alzPlanDir)
+  - pwsh: |
+      if ($env:ALZ_BUILD_REASON -ne 'PullRequest' -or $env:ALZ_REPOSITORY_PROVIDER -ne 'TfsGit' -or
+        $env:ALZ_PR_IS_FORK -ne 'False' -or $env:ALZ_PLAN_STARTED -ne 'true' -or $env:ALZ_JOB_STATUS -eq 'Canceled') {
+        return
+      }
+
+      $outcome = switch ($env:ALZ_JOB_STATUS) {
+        'Succeeded' { 'Succeeded' }
+        'SucceededWithIssues' { 'Succeeded' }
+        'Failed' { 'Failed' }
+      }
+      $guid = [guid]::Empty
+      if (-not $outcome -or -not $env:SYSTEM_ACCESSTOKEN -or $env:ALZ_COLLECTION_URI -notmatch '^https://[^\s?#]+/$' -or
+        -not [guid]::TryParse($env:ALZ_PROJECT_ID, [ref]$guid) -or -not [guid]::TryParse($env:ALZ_REPOSITORY_ID, [ref]$guid) -or
+        $env:ALZ_PR_ID -notmatch '^\d+$' -or $env:ALZ_BUILD_ID -notmatch '^\d+$' -or $env:ALZ_DEFINITION_ID -notmatch '^\d+$') {
+        throw 'Unable to post the plan summary because the pipeline context is invalid.'
+      }
+
+      $countLine = $null
+      if ($outcome -eq 'Succeeded') {
+        $counts = @($env:ALZ_PLAN_ADD, $env:ALZ_PLAN_CHANGE, $env:ALZ_PLAN_DELETE)
+        $countLine = 'Resource counts are unavailable. Check the pipeline run.'
+        if (@($counts -match '^\d+$').Count -eq 3) {
+          $countLine = "Add: $($counts[0]), Change: $($counts[1]), Delete: $($counts[2])"
+        }
+      }
+      $commitLine = $null
+      if ($env:ALZ_PR_COMMIT -match '^[0-9a-f]{40}$') {
+        $commitLine = "Commit $($env:ALZ_PR_COMMIT.Substring(0, 8)), $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm', [cultureinfo]::InvariantCulture)) UTC"
+      }
+      $marker = "<!-- alz-terraform-plan:$env:ALZ_DEFINITION_ID -->"
+      $runUrl = "$env:ALZ_COLLECTION_URI$env:ALZ_PROJECT_ID/_build/results?buildId=$env:ALZ_BUILD_ID"
+      $content = (@($marker, "Terraform plan: $outcome", $countLine, $commitLine, "[Pipeline run]($runUrl)") | Where-Object { $_ }) -join "`n`n"
+
+      $threadsUrl = "$env:ALZ_COLLECTION_URI$env:ALZ_PROJECT_ID/_apis/git/repositories/$env:ALZ_REPOSITORY_ID/pullRequests/$env:ALZ_PR_ID/threads"
+      $request = @{
+        Headers = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
+        ContentType = 'application/json'
+        MaximumRedirection = 0
+        TimeoutSec = 30
+        ErrorAction = 'Stop'
+      }
+      try {
+        $identity = (Invoke-RestMethod @request -Method Get -Uri "$($env:ALZ_COLLECTION_URI)_apis/connectionData").authenticatedUser.id
+        if (-not $identity) { throw 'no identity' }
+        $threads = (Invoke-RestMethod @request -Method Get -Uri "$($threadsUrl)?api-version=7.1").value
+        if ($null -eq $threads) { throw 'no thread list' }
+
+        $threadId = $null
+        $comment = $null
+        foreach ($thread in $threads) {
+          if ($thread.isDeleted) { continue }
+          $first = @($thread.comments)[0]
+          if (-not $first.isDeleted -and $first.author.id -eq $identity -and "$($first.content)".StartsWith($marker)) {
+            $threadId = $thread.id
+            $comment = $first
+            break
+          }
+        }
+
+        if ($comment) {
+          if ($comment.content -match 'buildId=(\d+)\)' -and [long]$Matches[1] -gt [long]$env:ALZ_BUILD_ID) {
+            Write-Host 'A newer run already posted the plan summary.'
+            return
+          }
+          $body = @{ content = $content } | ConvertTo-Json
+          $response = Invoke-RestMethod @request -Method Patch -Body $body -Uri "$threadsUrl/$threadId/comments/$($comment.id)?api-version=7.1"
+        } else {
+          $body = @{
+            comments = @(@{ parentCommentId = 0; commentType = 'text'; content = $content })
+            status = 'closed'
+          } | ConvertTo-Json -Depth 4
+          $response = Invoke-RestMethod @request -Method Post -Body $body -Uri "$($threadsUrl)?api-version=7.1"
+        }
+        if (-not $response.id) { throw 'write not confirmed' }
+      } catch {
+        throw 'Unable to post the plan summary. Check that the build service has Contribute to pull requests permission on this repository.'
+      }
+    displayName: Post Plan Summary
+    condition: and(succeededOrFailed(), eq(variables['Build.Reason'], 'PullRequest'))
+    env:
+      ALZ_BUILD_REASON: $(Build.Reason)
+      ALZ_REPOSITORY_PROVIDER: $(Build.Repository.Provider)
+      ALZ_PR_IS_FORK: $(System.PullRequest.IsFork)
+      ALZ_PLAN_STARTED: $(alzPlanStarted)
+      ALZ_JOB_STATUS: $(Agent.JobStatus)
+      ALZ_COLLECTION_URI: $(System.CollectionUri)
+      ALZ_PROJECT_ID: $(System.TeamProjectId)
+      ALZ_REPOSITORY_ID: $(Build.Repository.ID)
+      ALZ_PR_ID: $(System.PullRequest.PullRequestId)
+      ALZ_PR_COMMIT: $(System.PullRequest.SourceCommitId)
+      ALZ_BUILD_ID: $(Build.BuildId)
+      ALZ_DEFINITION_ID: $(System.DefinitionId)
+      ALZ_PLAN_ADD: $(alzPlanAdd)
+      ALZ_PLAN_CHANGE: $(alzPlanChange)
+      ALZ_PLAN_DELETE: $(alzPlanDelete)
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)

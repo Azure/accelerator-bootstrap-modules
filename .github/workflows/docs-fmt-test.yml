@@ -31,6 +31,12 @@ jobs:
           terraform_version: latest
           terraform_wrapper: false
 
+      - name: Test Azure DevOps plan summary
+        shell: pwsh
+        run: |
+          Install-Module powershell-yaml -RequiredVersion 0.4.12 -Force -Scope CurrentUser
+          ./.github/tests/scripts/validate-terraform-pr-comment.ps1
+
       - name: Check fmt and docs
         run: |
           echo "==> Running make fmt & make docs"
